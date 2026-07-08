@@ -27,9 +27,22 @@ app.get('/launches/:id',(req,res) => {
 })
 
 app.delete('/launches/:id',(req,res) => {
-    const launch = db.prepare('SELECT * FROM launches WHERE id = ?').run(req.params.id)
-    if(!launch) return res.status(404).send('id not found')
-    res.json(launch)
+    const launch = db.prepare('DELETE FROM launches WHERE id = ?').run(req.params.id)
+    res.sendStatus(204)
+})
+
+// using actual api from spacedevs
+app.post('/sync', async(req,res) => {
+    const response = await fetch('https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=5')
+    // await means to callf etch but dont run the next line until the network response comes back
+    const data = await response.json()
+
+    const insert = db.prepare('INSERT INTO launches (name, date, status) VALUES (?,?,?)' )
+    for(const launch of data.results){
+        insert.run(launch.name,launch.net,launch.status.name)
+    }
+    // prepare is done outside the loop once and then we call .run multiple times inside 
+    res.send(`synced ${data.results.length} launches`)
 })
 
 app.listen(8000)
